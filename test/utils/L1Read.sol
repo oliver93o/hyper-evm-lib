@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.0;
 
+import {Vm} from "forge-std/Vm.sol";
+
 contract L1Read {
   struct Position {
     int64 szi;
@@ -91,6 +93,8 @@ contract L1Read {
     bool exists;
   }
 
+  Vm constant vm = Vm(address(0x7109709ECfa91a80626fF3989D68f67F5b1DD12D));
+
   address constant POSITION_PRECOMPILE_ADDRESS = 0x0000000000000000000000000000000000000800;
   address constant SPOT_BALANCE_PRECOMPILE_ADDRESS = 0x0000000000000000000000000000000000000801;
   address constant VAULT_EQUITY_PRECOMPILE_ADDRESS = 0x0000000000000000000000000000000000000802;
@@ -111,147 +115,104 @@ contract L1Read {
     0x000000000000000000000000000000000000080F;
   address constant CORE_USER_EXISTS_PRECOMPILE_ADDRESS = 0x0000000000000000000000000000000000000810;
 
-  function position(address user, uint16 perp) external view returns (Position memory) {
-    bool success;
-    bytes memory result;
-    (success, result) = POSITION_PRECOMPILE_ADDRESS.staticcall(abi.encode(user, perp));
-    require(success, "Position precompile call failed");
+
+  function _makeRpcCall(address target, bytes memory params) internal returns (bytes memory) {
+        // Construct the JSON-RPC payload
+        string memory jsonPayload =
+            string.concat('[{"to":"', vm.toString(target), '","data":"', vm.toString(params), '"},"latest"]');
+
+        // Make the RPC call
+        return vm.rpc("eth_call", jsonPayload);
+    }
+
+  function position(address user, uint16 perp) external returns (Position memory) {
+    bytes memory result = _makeRpcCall(POSITION_PRECOMPILE_ADDRESS, abi.encode(user, perp));
     return abi.decode(result, (Position));
   }
 
-  function spotBalance(address user, uint64 token) external view returns (SpotBalance memory) {
-    bool success;
-    bytes memory result;
-    (success, result) = SPOT_BALANCE_PRECOMPILE_ADDRESS.staticcall(abi.encode(user, token));
-    require(success, "SpotBalance precompile call failed");
+  function spotBalance(address user, uint64 token) external returns (SpotBalance memory) {
+    bytes memory result = _makeRpcCall(SPOT_BALANCE_PRECOMPILE_ADDRESS, abi.encode(user, token));
     return abi.decode(result, (SpotBalance));
   }
 
   function userVaultEquity(
     address user,
     address vault
-  ) external view returns (UserVaultEquity memory) {
-    bool success;
-    bytes memory result;
-    (success, result) = VAULT_EQUITY_PRECOMPILE_ADDRESS.staticcall(abi.encode(user, vault));
-    require(success, "VaultEquity precompile call failed");
+  ) external returns (UserVaultEquity memory) {
+    bytes memory result = _makeRpcCall(VAULT_EQUITY_PRECOMPILE_ADDRESS, abi.encode(user, vault));
     return abi.decode(result, (UserVaultEquity));
   }
 
-  function withdrawable(address user) external view returns (Withdrawable memory) {
-    bool success;
-    bytes memory result;
-    (success, result) = WITHDRAWABLE_PRECOMPILE_ADDRESS.staticcall(abi.encode(user));
-    require(success, "Withdrawable precompile call failed");
+  function withdrawable(address user) external returns (Withdrawable memory) {
+    bytes memory result = _makeRpcCall(WITHDRAWABLE_PRECOMPILE_ADDRESS, abi.encode(user));
     return abi.decode(result, (Withdrawable));
   }
 
-  function delegations(address user) external view returns (Delegation[] memory) {
-    bool success;
-    bytes memory result;
-    (success, result) = DELEGATIONS_PRECOMPILE_ADDRESS.staticcall(abi.encode(user));
-    require(success, "Delegations precompile call failed");
+  function delegations(address user) external returns (Delegation[] memory) {
+    bytes memory result = _makeRpcCall(DELEGATIONS_PRECOMPILE_ADDRESS, abi.encode(user));
     return abi.decode(result, (Delegation[]));
   }
 
-  function delegatorSummary(address user) external view returns (DelegatorSummary memory) {
-    bool success;
-    bytes memory result;
-    (success, result) = DELEGATOR_SUMMARY_PRECOMPILE_ADDRESS.staticcall(abi.encode(user));
-    require(success, "DelegatorySummary precompile call failed");
+  function delegatorSummary(address user) external returns (DelegatorSummary memory) {
+    bytes memory result = _makeRpcCall(DELEGATOR_SUMMARY_PRECOMPILE_ADDRESS, abi.encode(user));
     return abi.decode(result, (DelegatorSummary));
   }
 
-  function markPx(uint32 index) external view returns (uint64) {
-    bool success;
-    bytes memory result;
-    (success, result) = MARK_PX_PRECOMPILE_ADDRESS.staticcall(abi.encode(index));
-    require(success, "MarkPx precompile call failed");
+  function markPx(uint32 index) external returns (uint64) {
+    bytes memory result = _makeRpcCall(MARK_PX_PRECOMPILE_ADDRESS, abi.encode(index));
     return abi.decode(result, (uint64));
   }
 
-  function oraclePx(uint32 index) external view returns (uint64) {
-    bool success;
-    bytes memory result;
-    (success, result) = ORACLE_PX_PRECOMPILE_ADDRESS.staticcall(abi.encode(index));
-    require(success, "OraclePx precompile call failed");
+  function oraclePx(uint32 index) external returns (uint64) {
+    bytes memory result = _makeRpcCall(ORACLE_PX_PRECOMPILE_ADDRESS, abi.encode(index));
     return abi.decode(result, (uint64));
   }
 
-  function spotPx(uint32 index) external view returns (uint64) {
-    bool success;
-    bytes memory result;
-    (success, result) = SPOT_PX_PRECOMPILE_ADDRESS.staticcall(abi.encode(index));
-    require(success, "SpotPx precompile call failed");
+  function spotPx(uint32 index) external returns (uint64) {
+    bytes memory result = _makeRpcCall(SPOT_PX_PRECOMPILE_ADDRESS, abi.encode(index));
     return abi.decode(result, (uint64));
   }
 
-  function l1BlockNumber() external view returns (uint64) {
-    bool success;
-    bytes memory result;
-    (success, result) = L1_BLOCK_NUMBER_PRECOMPILE_ADDRESS.staticcall(abi.encode());
-    require(success, "L1BlockNumber precompile call failed");
+  function l1BlockNumber() external returns (uint64) {
+    bytes memory result = _makeRpcCall(L1_BLOCK_NUMBER_PRECOMPILE_ADDRESS, abi.encode());
     return abi.decode(result, (uint64));
   }
 
-  function perpAssetInfo(uint32 perp) external view returns (PerpAssetInfo memory) {
-    bool success;
-    bytes memory result;
-    (success, result) = PERP_ASSET_INFO_PRECOMPILE_ADDRESS.staticcall(abi.encode(perp));
-    require(success, "PerpAssetInfo precompile call failed");
+  function perpAssetInfo(uint32 perp) external returns (PerpAssetInfo memory) {
+    bytes memory result = _makeRpcCall(PERP_ASSET_INFO_PRECOMPILE_ADDRESS, abi.encode(perp));
     return abi.decode(result, (PerpAssetInfo));
   }
 
-  function spotInfo(uint32 spot) external view returns (SpotInfo memory) {
-    bool success;
-    bytes memory result;
-    (success, result) = SPOT_INFO_PRECOMPILE_ADDRESS.staticcall(abi.encode(spot));
-    require(success, "SpotInfo precompile call failed");
+  function spotInfo(uint32 spot) external returns (SpotInfo memory) {
+    bytes memory result = _makeRpcCall(SPOT_INFO_PRECOMPILE_ADDRESS, abi.encode(spot));
     return abi.decode(result, (SpotInfo));
   }
 
-  function tokenInfo(uint32 token) external view returns (TokenInfo memory) {
-    bool success;
-    bytes memory result;
-    (success, result) = TOKEN_INFO_PRECOMPILE_ADDRESS.staticcall(abi.encode(token));
-    require(success, "TokenInfo precompile call failed");
+  function tokenInfo(uint32 token) external returns (TokenInfo memory) {
+    bytes memory result = _makeRpcCall(TOKEN_INFO_PRECOMPILE_ADDRESS, abi.encode(token));
     return abi.decode(result, (TokenInfo));
   }
 
-  function tokenSupply(uint32 token) external view returns (TokenSupply memory) {
-    bool success;
-    bytes memory result;
-    (success, result) = TOKEN_SUPPLY_PRECOMPILE_ADDRESS.staticcall(abi.encode(token));
-    require(success, "TokenSupply precompile call failed");
+  function tokenSupply(uint32 token) external returns (TokenSupply memory) {
+    bytes memory result = _makeRpcCall(TOKEN_SUPPLY_PRECOMPILE_ADDRESS, abi.encode(token));
     return abi.decode(result, (TokenSupply));
   }
 
-  function bbo(uint32 asset) external view returns (Bbo memory) {
-    bool success;
-    bytes memory result;
-    (success, result) = BBO_PRECOMPILE_ADDRESS.staticcall(abi.encode(asset));
-    require(success, "Bbo precompile call failed");
+  function bbo(uint32 asset) external returns (Bbo memory) {
+    bytes memory result = _makeRpcCall(BBO_PRECOMPILE_ADDRESS, abi.encode(asset));
     return abi.decode(result, (Bbo));
   }
 
   function accountMarginSummary(
     uint32 perp_dex_index,
     address user
-  ) external view returns (AccountMarginSummary memory) {
-    bool success;
-    bytes memory result;
-    (success, result) = ACCOUNT_MARGIN_SUMMARY_PRECOMPILE_ADDRESS.staticcall(
-      abi.encode(perp_dex_index, user)
-    );
-    require(success, "Account margin summary precompile call failed");
+  ) external returns (AccountMarginSummary memory) {
+    bytes memory result = _makeRpcCall(ACCOUNT_MARGIN_SUMMARY_PRECOMPILE_ADDRESS, abi.encode(perp_dex_index, user));
     return abi.decode(result, (AccountMarginSummary));
   }
 
-  function coreUserExists(address user) external view returns (CoreUserExists memory) {
-    bool success;
-    bytes memory result;
-    (success, result) = CORE_USER_EXISTS_PRECOMPILE_ADDRESS.staticcall(abi.encode(user));
-    require(success, "Core user exists precompile call failed");
+  function coreUserExists(address user) external returns (CoreUserExists memory) {
+    bytes memory result = _makeRpcCall(CORE_USER_EXISTS_PRECOMPILE_ADDRESS, abi.encode(user));
     return abi.decode(result, (CoreUserExists));
   }
 }
